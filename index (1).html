@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEON FRONTIER — Tower Defense</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#0d1626;--line:#263e59;--muted:#91a9c5;--white:#edf5ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 25% 0%,#14243b 0,#080d19 58%);font-family:Inter,Segoe UI,system-ui,sans-serif;color:var(--white);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:18px}
+.shell{width:min(1180px,100%);background:#0a1220;border:1px solid #263d58;border-radius:18px;box-shadow:0 24px 80px #0009;overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 22px;background:#0d1728;border-bottom:1px solid #263d58}
+.brand{font-size:clamp(21px,3vw,31px);font-weight:900;letter-spacing:.04em}.brand span{color:#54d6ff}.subtitle{font-size:11px;letter-spacing:.18em;color:#829ab7;margin-top:3px}
+.header-right{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}.pill{padding:8px 12px;border:1px solid #29435f;border-radius:9px;background:#101f33;color:#cfe1f5;font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;padding:16px}
+.game-area{min-width:0;position:relative}
+canvas{display:block;width:100%;height:auto;aspect-ratio:760/520;background:#0b1728;border:1px solid #29435f;border-radius:12px;cursor:crosshair;touch-action:manipulation}
+.hint{font-size:12px;color:#8da5c1;line-height:1.55;margin:10px 4px 0}
+.panel{background:linear-gradient(160deg,#111f32,#0c1727);border:1px solid #29415d;border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:13px}
+h2{font-size:15px;letter-spacing:.1em;margin:0 0 2px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.stat{background:#172940;border:1px solid #29445f;border-radius:8px;padding:9px 7px}.stat label{display:block;font-size:9px;color:#8fa9c5;letter-spacing:.12em}.stat strong{font-size:21px;display:block;margin-top:3px}
+.tower-list{display:grid;gap:7px}
+.tower-choice{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px;border:1px solid #304963;border-radius:9px;background:#101e30;color:#eaf4ff;cursor:pointer}
+.tower-choice.active{border-color:var(--tower);background:#1a2c41;box-shadow:inset 0 0 0 1px var(--tower)}
+.dot{width:13px;height:13px;border-radius:50%;background:var(--tower);box-shadow:0 0 13px var(--tower);flex:none}
+.tower-choice b{display:block;font-size:13px}.tower-choice small{display:block;color:#9bb0c9;font-size:10px;margin-top:2px}
+button.action{border:1px solid #42617d;border-radius:8px;padding:10px;background:#15516a;color:white;font-weight:750;cursor:pointer}
+button.action:hover,.tower-choice:hover{filter:brightness(1.18)}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.secondary{background:#20364c!important}.danger{background:#713b50!important}
+.selected{border-top:1px solid #2a425c;padding-top:12px;min-height:115px}.selected-title{font-weight:700;color:#80dcff;font-size:13px}.small{font-size:11px;color:#9bb0c9;line-height:1.5;margin-top:5px}
+.message{font-size:12px;color:#9ddcf4;min-height:17px}
+footer{border-top:1px solid #223951;padding:10px 18px;color:#8199b5;font-size:11px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:850px){main{grid-template-columns:1fr}.panel{display:grid;grid-template-columns:1fr 1fr}.panel h2,.stats,.selected,.message,.launch{grid-column:1/-1}.tower-list{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}.tower-choice{padding:8px 5px}.tower-choice small{font-size:9px}}
+@media(max-width:520px){body{padding:5px}.shell{border-radius:10px}header{padding:12px}.pill{font-size:11px;padding:6px 8px}main{padding:8px;gap:8px}.panel{padding:10px;gap:9px}.tower-list{grid-template-columns:1fr}.tower-choice{padding:8px}.hint{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+ <div><div class="brand"><span>NEON</span> FRONTIER</div><div class="subtitle">TACTICAL DEFENSE GRID / SECTOR 07</div></div>
+ <div class="header-right"><div class="pill">⌨ 1 / 2 / 3 · Select</div><div class="pill">SPACE · Wave</div></div>
+</header>
+<main>
+ <section class="game-area">
+  <canvas id="game" width="760" height="520" aria-label="Tower defense game board"></canvas>
+  <div class="hint">Click an empty grid tile to build. Click a tower to inspect it. The grey route is enemy territory — towers cannot be built on it.</div>
+ </section>
+ <aside class="panel">
+  <h2>COMMAND DECK</h2>
+  <div class="stats">
+   <div class="stat"><label>CREDITS</label><strong id="money">260</strong></div>
+   <div class="stat"><label>LIVES</label><strong id="lives">20</strong></div>
+   <div class="stat"><label>WAVE</label><strong id="wave">0</strong></div>
+  </div>
+  <h2>BUILD TOWERS</h2>
+  <div class="tower-list" id="towerList"></div>
+  <div class="selected" id="selected"><div class="selected-title">NO UNIT SELECTED</div><div class="small">Place a tower or click an existing tower to inspect it.</div></div>
+  <div class="row launch"><button class="action" id="launch">▶ LAUNCH WAVE</button></div>
+  <div class="message" id="message">Build your defenses, then launch the wave.</div>
+ </aside>
+</main>
+<footer><span>1 / 2 / 3 select · U upgrade · X sell · P pause · R restart</span><span>NEON FRONTIER · Browser Edition</span></footer>
+</div>
+<script>
+(() => {
+"use strict";
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const W=760,H=520,CELL=40,COLS=18,ROWS=12,GX=20,GY=20;
+const path=[[0,2],[4,2],[4,7],[8,7],[8,1],[13,1],[13,9],[17,9]];
+const center=([c,r])=>[GX+c*CELL+CELL/2,GY+r*CELL+CELL/2];
+const pathPts=path.map(center);
+const specs={
+ pulse:{name:"Pulse",cost:75,range:145,damage:18,rate:1.15,color:"#49cdff",desc:"Balanced all-rounder"},
+ rapid:{name:"Rapid",cost:105,range:112,damage:8,rate:3,color:"#ffbe50",desc:"Fast, shorter range"},
+ long:{name:"Longshot",cost:135,range:220,damage:48,rate:.48,color:"#c48bff",desc:"Heavy long-range shots"}
+};
+let money,lives,wave,towers,enemies,bullets,kind,selected,spawnLeft,spawnTimer,waveActive,paused,gameOver,kills,msg,msgTime,lastTime;
+const $=id=>document.getElementById(id);
+function reset(){money=260;lives=20;wave=0;towers=[];enemies=[];bullets=[];kind="pulse";selected=null;spawnLeft=0;spawnTimer=0;waveActive=false;paused=false;gameOver=false;kills=0;msg="Build your defenses, then launch the wave.";msgTime=4;lastTime=0;buildChoices();updateUI()}
+function say(s){msg=s;msgTime=2.7;updateUI()}
+function pathCell(c,r){for(let i=0;i<path.length-1;i++){let [a,b]=[path[i],path[i+1]];if(a[0]===b[0]&&c===a[0]&&r>=Math.min(a[1],b[1])&&r<=Math.max(a[1],b[1]))return true;if(a[1]===b[1]&&r===a[1]&&c>=Math.min(a[0],b[0])&&c<=Math.max(a[0],b[0]))return true}return false}
+function buildChoices(){let list=$("towerList");list.innerHTML="";Object.entries(specs).forEach(([id,s],i)=>{let b=document.createElement("button");b.className="tower-choice";b.style.setProperty("--tower",s.color);b.innerHTML=`<span class="dot"></span><span><b>${i+1} · ${s.name} — ${s.cost} cr</b><small>${s.desc}</small></span>`;b.onclick=()=>{kind=id;selected=null;updateUI()};b.dataset.kind=id;list.appendChild(b)})}
+function updateUI(){
+ $("money").textContent=money;$("lives").textContent=lives;$("wave").textContent=wave;
+ $("message").textContent=msgTime>0?msg:"";
+ $("launch").disabled=waveActive||gameOver;$("launch").textContent=waveActive?"WAVE IN PROGRESS":"▶ LAUNCH WAVE";
+ document.querySelectorAll(".tower-choice").forEach(b=>b.classList.toggle("active",b.dataset.kind===kind));
+ const box=$("selected");
+ if(selected&&towers.includes(selected)){let t=selected,cost=85*t.level;box.innerHTML=`<div class="selected-title">${specs[t.kind].name.toUpperCase()} / LEVEL ${t.level}</div><div class="small">Damage ${t.damage.toFixed(0)} · Range ${t.range.toFixed(0)}<br>Upgrade: ${cost} credits</div><div class="row" style="margin-top:9px"><button class="action" id="upgrade">U · UPGRADE</button><button class="action danger" id="sell">X · SELL</button></div>`;$("upgrade").onclick=upgrade;$("sell").onclick=sell}
+ else box.innerHTML='<div class="selected-title">NO UNIT SELECTED</div><div class="small">Place a tower or click an existing tower to inspect it.</div>';
+}
+function place(c,r){if(c<0||r<0||c>=COLS||r>=ROWS)return;if(pathCell(c,r)){say("You can't build on the route.");return}if(towers.some(t=>t.c===c&&t.r===r)){say("That tile is occupied.");return}let s=specs[kind];if(money<s.cost){say("Not enough credits.");return}money-=s.cost;let t={c,r,kind,x:GX+c*CELL+20,y:GY+r*CELL+20,range:s.range,damage:s.damage,rate:s.rate,color:s.color,cost:s.cost,cd:0,level:1,angle:-Math.PI/2};towers.push(t);selected=t;say(s.name+" tower deployed.");updateUI()}
+function upgrade(){if(!selected||!towers.includes(selected))return;let cost=85*selected.level;if(money<cost){say("Upgrade costs "+cost+" credits.");return}money-=cost;selected.level++;selected.damage*=1.45;selected.range*=1.08;selected.rate*=1.08;say("Tower upgraded to level "+selected.level);updateUI()}
+function sell(){if(!selected)return;let refund=Math.floor(selected.cost*.65+(selected.level-1)*45);money+=refund;towers=towers.filter(t=>t!==selected);selected=null;say("Tower sold for "+refund+" credits.");updateUI()}
+function launch(){if(waveActive||gameOver)return;wave++;spawnLeft=6+wave*3;spawnTimer=.25;waveActive=true;say("Wave "+wave+" incoming!")}
+function spawn(){let kind,hp,speed,reward,radius,color;if(wave%5===0&&Math.random()<.18)[kind,hp,speed,reward,radius,color]=["brute",260+wave*32,43,35,13,"#ff5d7d"];else if(wave%3===0&&Math.random()<.45)[kind,hp,speed,reward,radius,color]=["swift",36+wave*8,105,12,8,"#ffc25b"];else [kind,hp,speed,reward,radius,color]=["scout",65+wave*12,65,10,10,"#5eebaa"];enemies.push({kind,hp,max:hp,speed,reward,radius,color,x:pathPts[0][0],y:pathPts[0][1],seg:0,progress:0,dead:false,paid:false})}
+function moveEnemy(e,dt){let dist=e.speed*dt;while(dist>0&&e.seg<pathPts.length-1){let a=pathPts[e.seg],b=pathPts[e.seg+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]),remain=len-e.progress,step=Math.min(dist,remain);e.progress+=step;dist-=step;let p=e.progress/len;e.x=a[0]+(b[0]-a[0])*p;e.y=a[1]+(b[1]-a[1])*p;if(e.progress>=len){e.seg++;e.progress=0}}if(e.seg>=pathPts.length-1){e.dead=true;lives--;say("An enemy slipped through!");return true}return false}
+function update(dt){if(paused||gameOver)return;msgTime-=dt;if(waveActive){spawnTimer-=dt;if(spawnLeft>0&&spawnTimer<=0){spawn();spawnLeft--;spawnTimer=Math.max(.38,.9-wave*.025)}}
+ for(let e of enemies)if(!e.dead)moveEnemy(e,dt);
+ for(let t of towers){t.cd-=dt;let target=null,best=-1;for(let e of enemies){if(e.dead)continue;let d=Math.hypot(e.x-t.x,e.y-t.y),progress=e.seg*10000+e.progress;if(d<=t.range&&progress>best){target=e;best=progress}}if(target){t.angle=Math.atan2(target.y-t.y,target.x-t.x);if(t.cd<=0){bullets.push({x:t.x,y:t.y,target,damage:t.damage,color:t.color,speed:520,dead:false});t.cd=1/t.rate}}}
+ for(let b of bullets){if(b.target.dead){b.dead=true;continue}let dx=b.target.x-b.x,dy=b.target.y-b.y,d=Math.hypot(dx,dy);if(d< b.speed*dt+5){b.target.hp-=b.damage;if(b.target.hp<=0)b.target.dead=true;b.dead=true}else if(d){b.x+=dx/d*b.speed*dt;b.y+=dy/d*b.speed*dt}}
+ for(let e of enemies)if(e.dead&&e.hp<=0&&!e.paid){money+=e.reward;kills++;e.paid=true}
+ enemies=enemies.filter(e=>!e.dead);bullets=bullets.filter(b=>!b.dead);
+ if(lives<=0){gameOver=true;say("Sector lost.");}
+ if(waveActive&&spawnLeft===0&&enemies.length===0){waveActive=false;let bonus=35+wave*5;money+=bonus;say("Wave cleared! +"+bonus+" clear bonus.")}
+ updateUI()}
+function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function draw(){
+ ctx.clearRect(0,0,W,H);let bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#10213a");bg.addColorStop(1,"#091321");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<70;i++){let x=(i*173+37)%W,y=(i*97+19)%H;ctx.fillStyle="#263b55";ctx.fillRect(x,y,1.5,1.5)}
+ // tiles and grid
+ for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){let x=GX+c*CELL,y=GY+r*CELL;ctx.fillStyle=pathCell(c,r)?"#343f56":"#102239";ctx.fillRect(x+1,y+1,CELL-2,CELL-2);ctx.strokeStyle="#263e59";ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,CELL,CELL)}
+ // road
+ ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();pathPts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.strokeStyle="#596981";ctx.lineWidth=27;ctx.stroke();ctx.strokeStyle="#899bb4";ctx.lineWidth=2;ctx.stroke();
+ pathPts.forEach(p=>{ctx.fillStyle="#b2c3d8";ctx.beginPath();ctx.arc(...p,3,0,Math.PI*2);ctx.fill()});
+ // placement hover
+ let rect=canvas.getBoundingClientRect(),mx=(mouse.x-rect.left)*W/rect.width,my=(mouse.y-rect.top)*H/rect.height;
+ if(mx>=GX&&mx<GX+COLS*CELL&&my>=GY&&my<GY+ROWS*CELL){let c=Math.floor((mx-GX)/CELL),r=Math.floor((my-GY)/CELL),legal=!pathCell(c,r)&&!towers.some(t=>t.c===c&&t.r===r)&&money>=specs[kind].cost;ctx.strokeStyle=legal?"#53e6b0":"#ff617c";ctx.lineWidth=2;ctx.strokeRect(GX+c*CELL+2,GY+r*CELL+2,CELL-4,CELL-4)}
+ // towers range
+ for(let t of towers){if(t===selected){ctx.beginPath();ctx.arc(t.x,t.y,t.range,0,Math.PI*2);ctx.fillStyle=t.color+"12";ctx.fill();ctx.strokeStyle=t.color+"88";ctx.lineWidth=1;ctx.stroke()}
+ ctx.save();ctx.shadowColor=t.color;ctx.shadowBlur=13;ctx.fillStyle="#0b1423";ctx.beginPath();ctx.arc(t.x,t.y,16,0,Math.PI*2);ctx.fill();ctx.strokeStyle=t.color;ctx.lineWidth=3;ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle="#31445e";ctx.beginPath();ctx.arc(t.x,t.y,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=t.color;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(t.x+Math.cos(t.angle)*18,t.y+Math.sin(t.angle)*18);ctx.stroke();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(t.x,t.y,2.5,0,Math.PI*2);ctx.fill();if(t.level>1){ctx.fillStyle="#ffe39a";ctx.font="bold 11px sans-serif";ctx.fillText(t.level,t.x+12,t.y-13)}ctx.restore()}
+ // enemies
+ for(let e of enemies){ctx.save();ctx.shadowColor=e.color;ctx.shadowBlur=13;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(e.x-3,e.y-3,Math.max(2,e.radius/4),0,Math.PI*2);ctx.fill();ctx.fillStyle="#1a2638";ctx.fillRect(e.x-e.radius-3,e.y-e.radius-10,e.radius*2+6,4);ctx.fillStyle="#64e6a2";ctx.fillRect(e.x-e.radius-3,e.y-e.radius-10,(e.radius*2+6)*Math.max(0,e.hp/e.max),4);ctx.restore()}
+ for(let b of bullets){ctx.save();ctx.shadowColor=b.color;ctx.shadowBlur=10;ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);ctx.fill();ctx.restore()}
+ // board title and wave indicator
+ ctx.fillStyle="#a6bed9";ctx.font="11px Segoe UI, sans-serif";ctx.fillText("BUILD ZONE  /  GRID 40 × 40",GX, H-7);
+ if(paused||gameOver){ctx.fillStyle="#030711bb";ctx.fillRect(0,0,W,H);ctx.textAlign="center";ctx.fillStyle="#f1f7ff";ctx.font="bold 36px Segoe UI";ctx.fillText(gameOver?"SECTOR LOST":"PAUSED",W/2,H/2-10);ctx.font="15px Segoe UI";ctx.fillStyle="#afc5df";ctx.fillText(gameOver?`Reached wave ${wave} · ${kills} enemies defeated · Press R to restart`:"Press P to resume",W/2,H/2+24);ctx.textAlign="left"}
+}
+let mouse={x:-100,y:-100};
+canvas.addEventListener("mousemove",e=>{mouse={x:e.clientX,y:e.clientY}});
+canvas.addEventListener("mouseleave",()=>{mouse={x:-100,y:-100}});
+canvas.addEventListener("click",e=>{if(gameOver)return;let rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height,c=Math.floor((x-GX)/CELL),r=Math.floor((y-GY)/CELL);if(c<0||r<0||c>=COLS||r>=ROWS)return;let found=towers.find(t=>t.c===c&&t.r===r);if(found){selected=found;updateUI()}else{selected=null;place(c,r)}});
+$("launch").onclick=launch;
+window.addEventListener("keydown",e=>{if(["1","2","3"," ","p","P","u","U","x","X","r","R"].includes(e.key))e.preventDefault();if(e.key==="1"||e.key==="2"||e.key==="3"){kind=["pulse","rapid","long"][Number(e.key)-1];selected=null;updateUI()}if(e.code==="Space")launch();if(e.key.toLowerCase()==="p"&&!gameOver)paused=!paused;if(e.key.toLowerCase()==="u")upgrade();if(e.key.toLowerCase()==="x")sell();if(e.key.toLowerCase()==="r"&&gameOver)reset()});
+function frame(ts){let dt=Math.min((ts-(lastTime||ts))/1000,.04);lastTime=ts;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
